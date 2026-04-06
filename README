@@ -1,0 +1,270 @@
+OK on passe à l’épreuve **2020**. C’est un autre sujet : **Suivi de projets**. 
+
+Je te donne tout le projet complet **en PHP natif** comme à l’examen.
+
+---
+
+# ✅ 0) Base de données (structure)
+
+D’après le sujet : 
+
+* PROJET(codeProjet, nomProjet, dateLancement, duree, #codLocalite)
+* LOCALITE(codLocalite, nomLocalite)
+* SUIVI(dateSuivi, pourcentage, #codeProjet)
+
+Voici le script SQL complet :
+
+```sql
+CREATE DATABASE suiviProjet;
+USE suiviProjet;
+
+CREATE TABLE LOCALITE(
+    codLocalite INT AUTO_INCREMENT PRIMARY KEY,
+    nomLocalite VARCHAR(50)
+) ENGINE=InnoDB;
+
+CREATE TABLE PROJET(
+    codeProjet VARCHAR(10) PRIMARY KEY,
+    nomProjet VARCHAR(100),
+    dateLancement DATE,
+    duree INT,
+    codLocalite INT,
+    FOREIGN KEY (codLocalite) REFERENCES LOCALITE(codLocalite)
+) ENGINE=InnoDB;
+
+CREATE TABLE SUIVI(
+    idSuivi INT AUTO_INCREMENT PRIMARY KEY,
+    dateSuivi DATE,
+    pourcentage INT,
+    codeProjet VARCHAR(10),
+    FOREIGN KEY (codeProjet) REFERENCES PROJET(codeProjet)
+) ENGINE=InnoDB;
+```
+
+---
+
+# ✅ 1) style.css (mise en forme)
+
+Le sujet impose :
+
+* police Arial
+* taille 12
+* fond #FFEEEE 
+
+📌 `style.css`
+
+```css
+body{
+    background-color: #FFEEEE;
+    font-family: Arial;
+    font-size: 12px;
+}
+
+form{
+    width: 400px;
+    padding: 15px;
+    border: 1px solid black;
+    background: white;
+}
+
+input, select{
+    width: 200px;
+    padding: 5px;
+}
+
+h2{
+    text-align: center;
+}
+```
+
+---
+
+# ✅ 2) connexion.php (connexion DB)
+
+📌 `connexion.php`
+
+```php
+<?php
+include("connexion.php");
+
+$codeProjet = $nomProjet = $dateLancement = $duree = $codLocalite = "";
+$editMode = false;
+
+if (isset($_GET['edit'])) {
+    $editMode = true;
+    $codeProjet = $_GET['edit'];
+    $req = "SELECT * FROM projet WHERE codeProjet='$codeProjet'";
+    $res = mysqli_query($conn, $req);
+    if ($row = mysqli_fetch_assoc($res)) {
+        $nomProjet = $row['nomProjet'];
+        $dateLancement = $row['dateLancement'];
+        $duree = $row['duree'];
+        $codLocalite = $row['codLocalite'];
+    }
+}
+?>
+<!DOCTYPE html>
+<html>
+    <head>
+        <meta charset="UTF-8">
+        <title>SAISIE DES PROJETS</title>
+        <link rel="stylesheet" href="style.css">
+    </head>
+    <body>
+
+        <h2>SAISIE DES PROJETS</h2>
+
+        <form action="<?php echo $editMode ? 'modifier.php' : 'enregistrement.php'; ?>" method="POST">
+            Code projet : <br>
+            <input type="text" name="codeProjet" value="<?php echo $codeProjet; ?>" <?php if($editMode) echo 'readonly'; ?>><br><br>
+
+            Nom du projet : <br>
+            <input type="text" name="nomProjet" value="<?php echo $nomProjet; ?>"><br><br>
+
+            Date de lancement : <br>
+            <input type="date" name="dateLancement" value="<?php echo $dateLancement; ?>"><br><br>
+
+            Durée : <br>
+            <input type="number" name="duree" value="<?php echo $duree; ?>"><br><br>
+
+            Localité : <br>
+            <select name="codLocalite">
+                <option value="">--Choisir--</option>
+                <option value="1" <?php if($codLocalite=="1") echo "selected"; ?>>Cotonou</option>
+                <option value="2" <?php if($codLocalite=="2") echo "selected"; ?>>Porto-Novo</option>
+                <option value="3" <?php if($codLocalite=="3") echo "selected"; ?>>Parakou</option>
+            </select>
+            <br><br>
+
+            <input type="reset" value="Effacer">
+            <input type="submit" value="<?php echo $editMode ? 'Modifier' : 'Enregistrer'; ?>">
+        </form>
+
+        <br><br>
+
+        <?php
+        include("liste.php");
+        ?>
+
+    </body>
+</html>
+```
+
+📌 Ici j’ai respecté la question 5 : intégrer `liste.php` sous le formulaire. 
+
+---
+
+# ✅ 4) enregistrement.php (insert en BD)
+
+📌 `enregistrement.php`
+
+```php
+<?php
+include("connexion.php");
+
+$codeProjet = isset($_POST['codeProjet']) ? trim($_POST['codeProjet']) : "";
+$nomProjet = isset($_POST['nomProjet']) ? trim($_POST['nomProjet']) : "";
+$dateLancement = isset($_POST['dateLancement']) ? $_POST['dateLancement'] : "";
+$duree = isset($_POST['duree']) ? $_POST['duree'] : "";
+$codLocalite = isset($_POST['codLocalite']) ? $_POST['codLocalite'] : "";
+
+if($codeProjet=="" || $nomProjet=="" || $dateLancement=="" || $duree=="" || $codLocalite==""){
+    echo "Veuillez remplir tous les champs";
+    echo "<br><a href='formulaire.php'>Retour</a>";
+} else {
+
+    $req = "INSERT INTO projet(codeProjet, nomProjet, dateLancement, duree, codLocalite)
+            VALUES('$codeProjet','$nomProjet','$dateLancement','$duree','$codLocalite')";
+
+    if(mysqli_query($conn,$req)){
+        header("Location: formulaire.php");
+        exit();
+    } else {
+        echo "Erreur : ".mysqli_error($conn);
+    }
+}
+?>
+```
+
+---
+
+# ✅ 5) liste.php (liste des projets)
+
+📌 `liste.php`
+
+```php
+<?php
+    include("connexion.php");
+
+    $req = "SELECT projet.codeProjet, projet.nomProjet, projet.dateLancement, projet.duree, localite.nomLocalite
+            FROM projet, localite
+            WHERE projet.codLocalite = localite.codLocalite";
+
+    $res = mysqli_query($conn,$req);
+
+    echo "<h3>LISTE DES PROJETS</h3>";
+
+    echo "<table border='1' width='80%'>
+            <tr>
+                <th>Code</th>
+                <th>Nom Projet</th>
+                <th>Date Lancement</th>
+                <th>Durée</th>
+                <th>Localité</th>
+                <th>Action</th>
+            </tr>";
+
+    while($ligne = mysqli_fetch_assoc($res)){
+        echo "<tr>
+                <td>".$ligne['codeProjet']."</td>
+                <td>".$ligne['nomProjet']."</td>
+                <td>".$ligne['dateLancement']."</td>
+                <td>".$ligne['duree']."</td>
+                <td>".$ligne['nomLocalite']."</td>
+                <td><a href='formulaire.php?edit=".$ligne['codeProjet']."'>Modifier</a></td>
+            </tr>";
+    }
+
+    echo "</table>";
+?>
+```
+
+---
+
+# ✅ 6) Modification d’un projet (UPDATE)
+
+Le sujet demande : modifier un projet connaissant son code. 
+
+Voici les instructions PHP + SQL :
+
+```php
+<?php
+include("connexion.php");
+
+$codeProjet = "P01";  // code à modifier
+$nouveauNom = "Nouveau projet";
+$nouvelleDuree = 24;
+
+$req = "UPDATE projet 
+        SET nomProjet='$nouveauNom', duree='$nouvelleDuree'
+        WHERE codeProjet='$codeProjet'";
+
+mysqli_query($conn, $req);
+?>
+```
+
+---
+
+# ✅ Résumé des fichiers à rendre
+
+📁 Ton dossier doit contenir :
+
+* `connexion.php`
+* `style.css`
+* `formulaire.php`
+* `enregistrement.php`
+* `liste.php`
+
+---
+
+Si tu veux, je peux te faire aussi **la version complète avec localités dynamiques (SELECT depuis table LOCALITE)** au lieu de mettre Cotonou/Parakou en dur.
